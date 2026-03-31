@@ -1,186 +1,147 @@
-<div align="center">
+# Authed
 
-# Authed Identity
+Agent authentication SDK for secure service-to-service communication.
 
-**Identity and authentication for AI Agents**
+Authed provides a Python SDK and CLI for managing providers, registering agents, generating DPoP-backed interaction tokens, and establishing secure WebSocket channels between agents.
 
-[![license MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://opensource.org/licenses/MIT)
-[![PRs welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](https://github.com/authed-dev/authed/pulls)
-[![support](https://img.shields.io/badge/support-contact%20author-purple.svg)](https://github.com/authed-dev/authed/issues)
-[![PyPI Downloads](https://img.shields.io/pypi/dm/authed)](https://pypi.org/project/authed/)
+## Features
 
-Authed | [Docs](https://docs.getauthed.dev)
+- CLI-based provider and agent management
+- `Authed` SDK initialization and channel manager
+- WebSocket channel support via `Channel`
+- Built-in message types for agent communication
+- Secure request protection and verification
+- Environment-based configuration with `.env` support
 
-> **Note**: Authed Identity was moved from the old [Authed](https://github.com/authed-dev/authed) repository, Authed 2.0 coming soon!
-</div>
+## Install
 
-## Overview
-
-Authed is an identity and authentication system built specifically for AI agents. As AI agents become active participants on the internet, they need secure, scalable ways to identify themselves and authenticate with each other across different systems and organizations.
-
-Traditional authentication methods like OAuth and API keys were designed for human users and applications, forcing agents to rely on static credentials that don't scale with the dynamic nature of AI interactions. Authed solves this problem by giving agents their own identity.
-
-Authed is a developer-first, open-source protocol that:
-
-- Provides unique identities for AI agents
-- Enables secure agent-to-agent authentication across different ecosystems
-- Eliminates the need for static credentials
-- Removes human bottlenecks from authentication workflows
-- Dynamically enforces access policies between trusted entities
-
-## Quick start
-
-Get up and running with Authed in two simple steps:
-
-### 1. Install the SDK
 ```bash
-pip install authed
+pip install -e .
 ```
 
-### 2. Initialize Your First Agent
-For development (limited to 3 agents):
+## CLI Quickstart
+
+The package exposes an `authed` command via the console script entrypoint.
+
+```bash
+authed init config
+authed init setup
+authed agents list
+```
+
+### Configure the CLI
+
+Use the interactive configuration flow:
+
+```bash
+authed init config
+```
+
+Or provide credentials directly:
+
+```bash
+authed --registry-url=https://api.getauthed.dev --provider-id=PROVIDER_ID --provider-secret=PROVIDER_SECRET agents list
+```
+
+### Setup a Provider and Agent
+
+Create a provider and agent automatically:
+
 ```bash
 authed init setup
 ```
 
-This command will:
-- Create a new unclaimed provider
-- Set up a default agent
-- Generate a secure key pair in PEM format
-- Create `.env` with all required configuration
-- Add `.env` to `.gitignore`
+Use an existing provider when available:
 
-For production use:
-1. Visit [getauthed.dev](https://getauthed.dev/) to claim your provider
-2. Initialize with your provider credentials:
 ```bash
-authed init setup --provider-id "your-provider-id" --provider-secret "your-provider-secret"
+authed init setup --provider-id YOUR_ID --provider-secret YOUR_SECRET
 ```
 
-## Basic integration
+## SDK Usage
 
-Here's a minimal example using FastAPI:
+### Initialize the SDK
 
 ```python
-from fastapi import FastAPI, Request
-from authed import Authed, verify_fastapi, protect_httpx
-import httpx
+from authed.sdk.manager import Authed
 
-app = FastAPI()
-
-# Initialize Authed from environment variables (configured by `authed init setup`)
-auth = Authed.from_env()
-
-# Protected endpoint
-@app.post("/secure-endpoint")
-@verify_fastapi
-async def secure_endpoint(request: Request):
-    return {"message": "Authenticated!"}
-
-# Making authenticated requests
-@app.get("/call-other-agent")
-@protect_httpx()
-async def call_other_agent():
-    async with httpx.AsyncClient() as client:
-        response = await client.post(
-            "http://other-agent/secure-endpoint",
-            headers={"target-agent-id": "target-agent-uuid"},
-            json={"message": "Hello!"}
-        )
-    return response.json()
+sdk = Authed.initialize(
+    registry_url="https://api.getauthed.dev",
+    agent_id="YOUR_AGENT_ID",
+    agent_secret="YOUR_AGENT_SECRET",
+    private_key="YOUR_PRIVATE_KEY_PEM",
+    public_key="YOUR_PUBLIC_KEY_PEM"
+)
 ```
 
-## Environment setup
-
-Configure Authed using environment variables:
-
-```
-# Registry and agent configuration
-AUTHED_REGISTRY_URL="https://api.getauthed.dev"
-AUTHED_AGENT_ID="your-agent-id"
-AUTHED_AGENT_SECRET="your-agent-secret"
-
-# Keys for signing and verifying requests
-AUTHED_PRIVATE_KEY="your-private-key"
-AUTHED_PUBLIC_KEY="your-public-key"
-```
-
-## Documentation
-For more detailed documentation, visit our [official documentation](https://docs.getauthed.dev).
-
-## Integrations
-
-Authed provides integrations with various external systems and protocols:
-
-### Model Context Protocol (MCP)
-
-Authed can be used as an authentication layer for the [Model Context Protocol (MCP)](https://modelcontextprotocol.io), enabling secure access to MCP servers and resources. See the [MCP integration documentation](integrations/mcp/README.md) for details.
-
-## Why choose Authed?
-
-#### Designed for agent interactions
-
-Authed is built specifically for the way AI agents interact - dynamic, distributed, and requiring minimal human intervention.
-
-#### Secure by design
-
-Our protocol uses robust cryptographic signatures and verification mechanisms to ensure agents only interact with trusted entities.
-
-#### Scalable identity
-
-As your ecosystem of agents grows, Authed scales with you - no need to manage ever-growing lists of API keys or credentials.
-
-## Agent-to-Agent communication
-
-Authed provides a Channel component for secure, authenticated communication between agents using WebSockets. This enables agents to establish connections, exchange messages, and maintain persistent communication channels with minimal setup.
-
-### Key keatures
-
-- **Secure WebSocket communication**: Establish authenticated WebSocket connections between agents
-- **Message handling**: Register custom handlers for different message types
-- **Connection management**: Automatically manage multiple connections
-- **Authentication integration**: Leverages Authed's core authentication system
-
-### Quick example
+### Create a WebSocket Channel
 
 ```python
-# Initialize Authed
-auth = Authed.from_env()
+from authed.sdk.channel import MessageType
 
-# Create a channel
-channel = auth.create_channel()
-
-# Open a channel to another agent
-target_channel = await channel.open_channel(
-    target_agent_id="target-agent-id",
-    websocket_url="wss://target-agent-domain.com/ws"
+channel = await sdk.channels.connect_to_agent(
+    target_agent_id="TARGET_AGENT_ID",
+    websocket_url="wss://target.example.com/ws"
 )
 
-# Send a message
 await channel.send_message(
-    channel=target_channel,
-    content_type=MessageType.REQUEST,
-    content_data={"text": "Hello from Agent A!"}
+    MessageType.REQUEST,
+    {"text": "Hello from Authed"}
 )
 
-# Receive a response
-response = await channel.receive_message(target_channel)
+message = await channel.receive_message()
+print(message)
 ```
 
-See the [Channel documentation](https://docs.getauthed.dev/channels) for more details and examples.
+### Convenience Channel Wrapper
 
-## Roadmap
+```python
+from authed.sdk.channel import Channel, MessageType
 
-We are working hard on new features!
+channel_wrapper = Channel(
+    agent_id="YOUR_AGENT_ID",
+    agent_secret="YOUR_AGENT_SECRET",
+    registry_url="https://api.getauthed.dev",
+    private_key="YOUR_PRIVATE_KEY_PEM",
+    public_key="YOUR_PUBLIC_KEY_PEM"
+)
 
-- **Self-hosted registries**: Adding support and documentation for self-hosting registries
-- **Registry interoperability**: Expanding registry to make them interoperable, allowing agents to authenticate across registries with the same ID
-- **Instance-based IDs**: Adding support for instance-based identities
-- **Instance binding**: Adding instance binding to agent IDs
-- **OpenID integration**: Adding OpenID identity binding for end users
-- **Enhanced permissions**: Expanding the permission engine to allow more fine-grained permissions
+channel = await channel_wrapper.open_channel(
+    target_agent_id="TARGET_AGENT_ID",
+    websocket_url="wss://target.example.com/ws"
+)
 
+await channel_wrapper.send_message(
+    channel,
+    MessageType.REQUEST,
+    {"text": "Hello"}
+)
+```
 
-<div align="center">
-Made with ❤️ in Warsaw, Poland and SF
-</div>
+## Environment Configuration
+
+The SDK supports environment-based configuration via `AuthedConfig.from_env()`.
+
+```python
+from authed.sdk.config import AuthedConfig
+
+config = AuthedConfig.from_env()
+```
+
+Supported environment variables:
+
+- `AUTHED_REGISTRY_URL`
+- `AUTHED_AGENT_ID`
+- `AUTHED_AGENT_SECRET`
+- `AUTHED_PRIVATE_KEY`
+- `AUTHED_PUBLIC_KEY`
+
+## Project Structure
+
+- `authed/` — package source code
+- `authed/cli/` — command line interface implementation
+- `authed/sdk/` — SDK core, auth flow, channel management
+- `pyproject.toml` — packaging metadata
+
+## License
+
+MIT
